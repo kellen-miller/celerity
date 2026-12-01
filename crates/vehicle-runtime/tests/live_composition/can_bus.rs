@@ -90,12 +90,12 @@ fn spawn_controller(
 ) -> io::Result<JoinHandle<LiveTestResult<()>>> {
     thread::Builder::new()
         .name("celerity-test-controller".to_owned())
-        .spawn(move || run_controller(stopping, observed_commands))
+        .spawn(move || run_controller(&stopping, &observed_commands))
 }
 
 fn run_controller(
-    stopping: Arc<AtomicBool>,
-    observed_commands: Arc<Mutex<Vec<u16>>>,
+    stopping: &Arc<AtomicBool>,
+    observed_commands: &Arc<Mutex<Vec<u16>>>,
 ) -> LiveTestResult<()> {
     let socket = CanFdSocket::open("vcan-controller")?;
     socket.set_read_timeout(Duration::from_millis(100))?;

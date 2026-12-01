@@ -19,9 +19,9 @@ const INDEX_HTML: &[u8] = include_bytes!("../assets/index.html");
 ///
 /// Returns an error for listener or response failures.
 pub fn run_http(
-    server: Server,
-    observer: Arc<RwLock<StatusObserver>>,
-    stopping: Arc<AtomicBool>,
+    server: &Server,
+    observer: &Arc<RwLock<StatusObserver>>,
+    stopping: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     while !stopping.load(Ordering::Relaxed) {
         let Some(request) = server

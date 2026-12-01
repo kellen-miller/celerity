@@ -24,7 +24,7 @@ fn status_route_is_get_only_host_guarded_and_hardened() {
     let observer = Arc::new(RwLock::new(observer));
     let stopping = Arc::new(AtomicBool::new(false));
     let worker_stopping = Arc::clone(&stopping);
-    let worker = thread::spawn(move || run_http(server, observer, worker_stopping));
+    let worker = thread::spawn(move || run_http(&server, &observer, &worker_stopping));
 
     let status = request(address, "GET", "/v1/status", "localhost:8080").expect("status request");
     assert!(status.starts_with("HTTP/1.1 200"), "{status}");
@@ -83,7 +83,7 @@ fn status_response_does_not_wait_for_diagnostics_io() {
 
     let stopping = Arc::new(AtomicBool::new(false));
     let worker_stopping = Arc::clone(&stopping);
-    let worker = thread::spawn(move || run_http(server, observer, worker_stopping));
+    let worker = thread::spawn(move || run_http(&server, &observer, &worker_stopping));
     let started = Instant::now();
     let response = request(address, "GET", "/v1/status", "localhost").expect("status request");
     assert!(response.starts_with("HTTP/1.1 200"), "{response}");

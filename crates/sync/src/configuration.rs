@@ -5,7 +5,7 @@ use std::{
 
 use serde::Deserialize;
 
-use super::{SyncError, sync_io, sync_toml};
+use super::SyncError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SyncConfiguration {
@@ -59,20 +59,18 @@ impl SyncConfiguration {
         journal_path: PathBuf,
         model_root: PathBuf,
     ) -> Result<Self, SyncError> {
-        let source = fs::read_to_string(bundle_path).map_err(sync_io)?;
-        let root: toml::Value = toml::from_str(&source).map_err(sync_toml)?;
+        let source = fs::read_to_string(bundle_path)?;
+        let root: toml::Value = toml::from_str(&source)?;
         let sync = root
             .get("sync")
             .cloned()
             .ok_or_else(|| SyncError("bundle has no sync section".to_owned()))?
-            .try_into::<BundleSyncConfiguration>()
-            .map_err(sync_toml)?;
+            .try_into::<BundleSyncConfiguration>()?;
         let model = root
             .get("model")
             .cloned()
             .ok_or_else(|| SyncError("bundle has no model section".to_owned()))?
-            .try_into::<BundleModelConfiguration>()
-            .map_err(sync_toml)?;
+            .try_into::<BundleModelConfiguration>()?;
         if sync.spool_root.is_empty()
             || sync.retention_count == 0
             || sync.incomplete_retention_count == 0

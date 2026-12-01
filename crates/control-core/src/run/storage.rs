@@ -53,19 +53,19 @@ pub(super) fn write_manifest(directory: &Path, manifest: &RunManifest) -> Result
         maximum_calibration_error: manifest.maximum_calibration_error,
     }
     .encode_to_vec();
-    let mut file = File::create(&temporary).map_err(io_error)?;
-    file.write_all(&serialized).map_err(io_error)?;
-    file.sync_all().map_err(io_error)?;
+    let mut file = File::create(&temporary)?;
+    file.write_all(&serialized)?;
+    file.sync_all()?;
     drop(file);
-    fs::rename(temporary, final_path).map_err(io_error)
+    fs::rename(temporary, final_path).map_err(RunError::from)
 }
 
 pub(super) fn digest_file(path: &Path) -> Result<String, RunError> {
-    let mut file = File::open(path).map_err(io_error)?;
+    let mut file = File::open(path)?;
     let mut digest = Sha256::new();
     let mut buffer = [0_u8; 8192];
     loop {
-        let read = file.read(&mut buffer).map_err(io_error)?;
+        let read = file.read(&mut buffer)?;
         if read == 0 {
             break;
         }
@@ -82,8 +82,4 @@ pub(super) fn hex_bytes(bytes: &[u8]) -> String {
         output.push(char::from(HEX[usize::from(byte & 0x0f)]));
     }
     output
-}
-
-pub(super) fn io_error(error: std::io::Error) -> RunError {
-    RunError(error.to_string())
 }

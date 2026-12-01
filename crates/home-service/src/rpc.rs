@@ -149,7 +149,7 @@ impl Home for HomeService {
         &self,
         request: Request<DownloadModelRequest>,
     ) -> Result<Response<DownloadModelResponse>, Status> {
-        get_model(self, request.into_inner().digest)
+        get_model(self, &request.into_inner().digest)
             .map(Response::new)
             .map_err(Into::into)
     }
@@ -167,7 +167,7 @@ impl Home for HomeService {
         &self,
         request: Request<GetJobRequest>,
     ) -> Result<Response<JobStatus>, Status> {
-        jobs::get_job(self, request.into_inner().job_id)
+        jobs::get_job(self, &request.into_inner().job_id)
             .map(Response::new)
             .map_err(Into::into)
     }
@@ -320,14 +320,14 @@ fn complete_run(home: &HomeService, request: CompleteRunRequest) -> ApiResult<Co
     Ok(CompletedRun { run_digest })
 }
 
-fn get_model(home: &HomeService, digest: String) -> ApiResult<DownloadModelResponse> {
-    if !is_digest(&digest) {
+fn get_model(home: &HomeService, digest: &str) -> ApiResult<DownloadModelResponse> {
+    if !is_digest(digest) {
         return Err(ApiError::invalid("invalid digest"));
     }
 
     let connection = storage::connect(&home.database()).map_err(ApiError::internal)?;
     let path = sql::GetStagedModel::builder()
-        .digest(&digest)
+        .digest(digest)
         .build()
         .query_opt(&connection)?
         .map(|row| row.path);

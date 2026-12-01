@@ -40,6 +40,12 @@ pub enum SlotError {
     NoValidSlot,
 }
 
+impl From<std::io::Error> for SlotError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SelectedModel {
     pub slot: ModelSlot,
@@ -59,9 +65,9 @@ impl ModelSlots {
     /// Returns an I/O error when the root or fixed slot directories cannot be
     /// created.
     pub fn open(root: &Path) -> Result<Self, SlotError> {
-        fs::create_dir_all(root).map_err(slot_io)?;
+        fs::create_dir_all(root)?;
         for slot in [ModelSlot::A, ModelSlot::B] {
-            fs::create_dir_all(root.join(slot.directory())).map_err(slot_io)?;
+            fs::create_dir_all(root.join(slot.directory()))?;
         }
         Ok(Self {
             root: root.to_path_buf(),
@@ -89,11 +95,11 @@ impl ModelSlots {
         let directory = self.root.join(inactive.directory());
         let staging = directory.join("model.onnx.staging");
         let final_model = directory.join("model.onnx");
-        let mut model_file = File::create(&staging).map_err(slot_io)?;
-        model_file.write_all(onnx_bytes).map_err(slot_io)?;
-        model_file.sync_all().map_err(slot_io)?;
+        let mut model_file = File::create(&staging)?;
+        model_file.write_all(onnx_bytes)?;
+        model_file.sync_all()?;
         drop(model_file);
-        fs::rename(staging, final_model).map_err(slot_io)?;
+        fs::rename(staging, final_model)?;
 
         let manifest = ModelBundleManifest {
             schema_version: 1,
@@ -107,16 +113,14 @@ impl ModelSlots {
         };
         let serialized = manifest.encode_to_vec();
         let temporary_manifest = directory.join("manifest.pb.staging");
-        let mut manifest_file = File::create(&temporary_manifest).map_err(slot_io)?;
-        manifest_file.write_all(&serialized).map_err(slot_io)?;
-        manifest_file.sync_all().map_err(slot_io)?;
+        let mut manifest_file = File::create(&temporary_manifest)?;
+        manifest_file.write_all(&serialized)?;
+        manifest_file.sync_all()?;
         drop(manifest_file);
-        fs::rename(temporary_manifest, directory.join("manifest.pb")).map_err(slot_io)?;
-        let mut bundle_digest = File::create(directory.join("bundle-digest")).map_err(slot_io)?;
-        bundle_digest
-            .write_all(format!("{expected_digest}\n").as_bytes())
-            .map_err(slot_io)?;
-        bundle_digest.sync_all().map_err(slot_io)?;
+        fs::rename(temporary_manifest, directory.join("manifest.pb"))?;
+        let mut bundle_digest = File::create(directory.join("bundle-digest"))?;
+        bundle_digest.write_all(format!("{expected_digest}\n").as_bytes())?;
+        bundle_digest.sync_all()?;
         Ok(inactive)
     }
 
@@ -163,7 +167,7 @@ impl ModelSlots {
             if !path.exists() {
                 return Ok(None);
             }
-            let digest = fs::read_to_string(path).map_err(slot_io)?.trim().to_owned();
+            let digest = fs::read_to_string(path)?.trim().to_owned();
             if digest.is_empty() {
                 return Err(SlotError::Manifest(format!("{name} is empty")));
             }
@@ -218,7 +222,7 @@ impl ModelSlots {
         if !path.exists() {
             return Ok(None);
         }
-        let digest = fs::read_to_string(path).map_err(slot_io)?;
+        let digest = fs::read_to_string(path)?;
         let digest = digest.trim();
         let rejected = fs::read_to_string(self.root.join("rejected-digests"))
             .unwrap_or_default()
@@ -253,13 +257,13 @@ impl ModelSlots {
             return Ok(());
         }
         let temporary = self.root.join("rejected-digests.staging");
-        let mut file = File::create(&temporary).map_err(slot_io)?;
+        let mut file = File::create(&temporary)?;
         for rejected_digest in rejected {
-            writeln!(file, "{rejected_digest}").map_err(slot_io)?;
+            writeln!(file, "{rejected_digest}")?;
         }
-        file.sync_all().map_err(slot_io)?;
+        file.sync_all()?;
         drop(file);
-        fs::rename(temporary, path).map_err(slot_io)
+        fs::rename(temporary, path).map_err(SlotError::from)
     }
 
     /// Records the startup-selected digest as active without changing the
@@ -271,13 +275,12 @@ impl ModelSlots {
     /// Returns an I/O error if the marker cannot be atomically published.
     pub fn mark_active(&self, selected: &SelectedModel) -> Result<(), SlotError> {
         let temporary = self.root.join("active-digest.staging");
-        let mut file = File::create(&temporary).map_err(slot_io)?;
-        file.write_all(selected.digest.as_bytes())
-            .map_err(slot_io)?;
-        file.write_all(b"\n").map_err(slot_io)?;
-        file.sync_all().map_err(slot_io)?;
+        let mut file = File::create(&temporary)?;
+        file.write_all(selected.digest.as_bytes())?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
         drop(file);
-        fs::rename(temporary, self.root.join("active-digest")).map_err(slot_io)
+        fs::rename(temporary, self.root.join("active-digest")).map_err(SlotError::from)
     }
 
     /// Clears stale active-model evidence when startup selects no model.
@@ -288,7 +291,7 @@ impl ModelSlots {
     pub fn clear_active(&self) -> Result<(), SlotError> {
         let path = self.root.join("active-digest");
         if path.exists() {
-            fs::remove_file(path).map_err(slot_io)?;
+            fs::remove_file(path)?;
         }
         Ok(())
     }
@@ -301,20 +304,19 @@ impl ModelSlots {
     /// Returns an error if the selected model is not active or the marker
     /// cannot be atomically published.
     pub fn promote_known_good(&self, selected: &SelectedModel) -> Result<(), SlotError> {
-        let active = fs::read_to_string(self.root.join("active-digest")).map_err(slot_io)?;
+        let active = fs::read_to_string(self.root.join("active-digest"))?;
         if active.trim() != selected.digest {
             return Err(SlotError::Manifest(
                 "known-good promotion requires the active digest".to_owned(),
             ));
         }
         let temporary = self.root.join("known-good-digest.staging");
-        let mut file = File::create(&temporary).map_err(slot_io)?;
-        file.write_all(selected.digest.as_bytes())
-            .map_err(slot_io)?;
-        file.write_all(b"\n").map_err(slot_io)?;
-        file.sync_all().map_err(slot_io)?;
+        let mut file = File::create(&temporary)?;
+        file.write_all(selected.digest.as_bytes())?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
         drop(file);
-        fs::rename(temporary, self.root.join("known-good-digest")).map_err(slot_io)
+        fs::rename(temporary, self.root.join("known-good-digest")).map_err(SlotError::from)
     }
 
     fn valid_slot(
@@ -331,15 +333,13 @@ impl ModelSlots {
         if !manifest_path.exists() || !onnx_path.exists() || !bundle_digest_path.exists() {
             return Ok(None);
         }
-        let Ok(manifest) =
-            ModelBundleManifest::decode(fs::read(manifest_path).map_err(slot_io)?.as_slice())
-        else {
+        let Ok(manifest) = ModelBundleManifest::decode(fs::read(manifest_path)?.as_slice()) else {
             return Ok(None);
         };
         let Some(compatibility) = manifest.compatibility.as_ref() else {
             return Ok(None);
         };
-        let bundle_digest = fs::read_to_string(bundle_digest_path).map_err(slot_io)?;
+        let bundle_digest = fs::read_to_string(bundle_digest_path)?;
         if manifest.schema_version != 1
             || bundle_digest.trim() != wanted_digest
             || compatibility.model_abi != expected_abi
@@ -348,7 +348,7 @@ impl ModelSlots {
         {
             return Ok(None);
         }
-        let bytes = fs::read(&onnx_path).map_err(slot_io)?;
+        let bytes = fs::read(&onnx_path)?;
         if digest_bytes(&bytes) != manifest.onnx_sha256 {
             return Ok(None);
         }
@@ -372,8 +372,4 @@ fn digest_bytes(bytes: &[u8]) -> String {
         output.push(char::from(HEX[usize::from(byte & 0x0f)]));
     }
     output
-}
-
-fn slot_io(error: std::io::Error) -> SlotError {
-    SlotError::Io(error.to_string())
 }

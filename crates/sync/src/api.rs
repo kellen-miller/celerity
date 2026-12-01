@@ -14,7 +14,7 @@ use tonic::{
     transport::{Channel, ClientTlsConfig, Endpoint},
 };
 
-use super::{SyncError, sync_io};
+use super::SyncError;
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -69,7 +69,7 @@ impl GrpcHomeApi {
             ));
         }
 
-        let token = fs::read_to_string(token_path).map_err(sync_io)?;
+        let token = fs::read_to_string(token_path)?;
         if token.trim().is_empty() {
             return Err(SyncError("empty Home bearer token".into()));
         }
@@ -87,10 +87,7 @@ impl GrpcHomeApi {
                 .map_err(|error| SyncError(error.to_string()))?;
         }
 
-        let runtime = Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(sync_io)?;
+        let runtime = Builder::new_current_thread().enable_all().build()?;
         let client = {
             let _entered = runtime.enter();
             HomeClient::new(endpoint.connect_lazy())
@@ -129,7 +126,7 @@ impl GrpcHomeApi {
                 SyncError("home gRPC DeadlineExceeded: full RPC exceeded 30 seconds".into())
             })?
             .map(tonic::Response::into_inner)
-            .map_err(sync_status)
+            .map_err(SyncError::from)
     }
 }
 
@@ -144,7 +141,7 @@ impl HomeApi for GrpcHomeApi {
         let request = self.authenticated(UploadChunkRequest {
             run_digest: run.to_owned(),
             chunk_digest: chunk.to_owned(),
-            data: fs::read(path).map_err(sync_io)?,
+            data: fs::read(path)?,
         })?;
         let mut client = self.client.clone();
         self.wait_for_rpc(client.upload_chunk(request)).map(|_| ())
@@ -169,10 +166,12 @@ impl HomeApi for GrpcHomeApi {
     }
 }
 
-fn sync_status(status: Status) -> SyncError {
-    SyncError(format!(
-        "home gRPC {:?}: {}",
-        status.code(),
-        status.message()
-    ))
+impl From<Status> for SyncError {
+    fn from(status: Status) -> Self {
+        Self(format!(
+            "home gRPC {:?}: {}",
+            status.code(),
+            status.message()
+        ))
+    }
 }

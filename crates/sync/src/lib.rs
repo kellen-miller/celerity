@@ -38,14 +38,20 @@ fn current_unix_seconds() -> i64 {
         })
 }
 
-fn sync_io(error: std::io::Error) -> SyncError {
-    SyncError(error.to_string())
+impl From<std::io::Error> for SyncError {
+    fn from(error: std::io::Error) -> Self {
+        Self(error.to_string())
+    }
 }
 
-fn sync_sql(error: rusqlite::Error) -> SyncError {
-    SyncError(error.to_string())
+impl From<rusqlite::Error> for SyncError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self(error.to_string())
+    }
 }
 
-fn sync_toml(error: toml::de::Error) -> SyncError {
-    SyncError(error.to_string())
+impl From<toml::de::Error> for SyncError {
+    fn from(error: toml::de::Error) -> Self {
+        Self(error.to_string())
+    }
 }

@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use rusqlite::Connection;
 
 use super::inventory::SpoolRun;
-use super::{SyncError, current_unix_seconds, sync_io, sync_sql};
+use super::{SyncError, current_unix_seconds};
 use celerity_sql::sync::{
     GetRunAcknowledged, GetRunAttempt, GetRunRetry, ObserveRun, RecordRunAttempt,
 };
@@ -20,13 +20,11 @@ impl TransferJournal {
     /// Returns an error when the database cannot be opened or initialized.
     pub fn open(path: &Path) -> Result<Self, SyncError> {
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(sync_io)?;
+            fs::create_dir_all(parent)?;
         }
 
-        let connection = Connection::open(path).map_err(sync_sql)?;
-        connection
-            .execute_batch(include_str!("../../../sql/migrations/sync/schema.sql"))
-            .map_err(sync_sql)?;
+        let connection = Connection::open(path)?;
+        connection.execute_batch(include_str!("../../../sql/migrations/sync/schema.sql"))?;
         Ok(Self { connection })
     }
 
@@ -35,8 +33,7 @@ impl TransferJournal {
             .run_digest(&run.digest)
             .run_path(&run.directory.to_string_lossy())
             .build()
-            .execute(&self.connection)
-            .map_err(sync_sql)?;
+            .execute(&self.connection)?;
         Ok(())
     }
 
@@ -52,11 +49,10 @@ impl TransferJournal {
         let attempts = GetRunAttempt::builder()
             .run_digest(digest)
             .build()
-            .query_one(&self.connection)
-            .map_err(sync_sql)?
+            .query_one(&self.connection)?
             .attempts;
         let attempts = u32::try_from(attempts)
-            .map_err(|_| sync_sql(rusqlite::Error::IntegralValueOutOfRange(0, attempts)))?;
+            .map_err(|_| SyncError::from(rusqlite::Error::IntegralValueOutOfRange(0, attempts)))?;
         let next_attempt_at: i64 = if acknowledged == 1 {
             0
         } else {
@@ -75,8 +71,7 @@ impl TransferJournal {
             .last_error(error.as_deref())
             .next_attempt_at(next_attempt_at)
             .build()
-            .execute(&self.connection)
-            .map_err(sync_sql)?;
+            .execute(&self.connection)?;
         Ok(())
     }
 

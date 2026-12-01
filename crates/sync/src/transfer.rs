@@ -6,7 +6,7 @@ use prost::Message;
 use super::api::ReconcileRequest;
 use super::artifact::{atomic_write, digest, digest_file, read_zip_entry};
 use super::inventory::{SpoolRun, incomplete_inventory, inventory};
-use super::{HomeApi, NetworkPresence, SyncConfiguration, SyncError, TransferJournal, sync_io};
+use super::{HomeApi, NetworkPresence, SyncConfiguration, SyncError, TransferJournal};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReconcileOutcome {
@@ -114,7 +114,7 @@ impl Synchronizer {
     }
 
     fn stage_model(&self, home: &impl HomeApi, expected_digest: &str) -> Result<bool, SyncError> {
-        fs::create_dir_all(&self.configuration.model_root).map_err(sync_io)?;
+        fs::create_dir_all(&self.configuration.model_root)?;
         let read_marker = |name: &str| {
             fs::read_to_string(self.configuration.model_root.join(name))
                 .ok()
@@ -214,7 +214,7 @@ impl Synchronizer {
             ));
         }
         let slot = self.configuration.model_root.join(inactive);
-        fs::create_dir_all(&slot).map_err(sync_io)?;
+        fs::create_dir_all(&slot)?;
         atomic_write(&slot.join("model.onnx"), &onnx_bytes)?;
         atomic_write(&slot.join("manifest.pb"), &manifest_bytes)?;
         atomic_write(
@@ -242,7 +242,7 @@ impl Synchronizer {
             .len()
             .saturating_sub(self.configuration.retention_count);
         for run in acknowledged.into_iter().take(remove_count) {
-            fs::remove_dir_all(&run.directory).map_err(sync_io)?;
+            fs::remove_dir_all(&run.directory)?;
         }
         let mut incomplete = incomplete_inventory(&self.configuration.spool_root)?;
         incomplete.sort_by_key(|directory| {
@@ -254,7 +254,7 @@ impl Synchronizer {
             .len()
             .saturating_sub(self.configuration.incomplete_retention_count);
         for directory in incomplete.into_iter().take(remove_count) {
-            fs::remove_dir_all(directory).map_err(sync_io)?;
+            fs::remove_dir_all(directory)?;
         }
         Ok(())
     }

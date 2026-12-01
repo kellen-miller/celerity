@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use super::{SyncError, artifact::digest, sync_io};
+use super::{SyncError, artifact::digest};
 use celerity_proto::celerity::v1::{Completion, RunManifest};
 use prost::Message;
 
@@ -26,13 +26,13 @@ pub(crate) fn inventory(root: &Path) -> Result<Vec<SpoolRun>, SyncError> {
         return Ok(Vec::new());
     }
     let mut runs = Vec::new();
-    for entry in fs::read_dir(root).map_err(sync_io)? {
-        let directory = entry.map_err(sync_io)?.path();
+    for entry in fs::read_dir(root)? {
+        let directory = entry?.path();
         let manifest_path = directory.join("manifest.pb");
         if !directory.is_dir() || !manifest_path.exists() {
             continue;
         }
-        let manifest = fs::read(&manifest_path).map_err(sync_io)?;
+        let manifest = fs::read(&manifest_path)?;
         let value = RunManifest::decode(manifest.as_slice())
             .map_err(|error| SyncError(error.to_string()))?;
         if value.completion != Completion::Complete as i32 {
@@ -105,8 +105,8 @@ pub(crate) fn incomplete_inventory(root: &Path) -> Result<Vec<PathBuf>, SyncErro
         return Ok(Vec::new());
     }
     let mut directories = Vec::new();
-    for entry in fs::read_dir(root).map_err(sync_io)? {
-        let directory = entry.map_err(sync_io)?.path();
+    for entry in fs::read_dir(root)? {
+        let directory = entry?.path();
         if !directory.is_dir() {
             continue;
         }
@@ -114,7 +114,7 @@ pub(crate) fn incomplete_inventory(root: &Path) -> Result<Vec<PathBuf>, SyncErro
         if !manifest_path.exists() {
             continue;
         }
-        let manifest = fs::read(&manifest_path).map_err(sync_io)?;
+        let manifest = fs::read(&manifest_path)?;
         let value = RunManifest::decode(manifest.as_slice())
             .map_err(|error| SyncError(error.to_string()))?;
         if value.completion != Completion::Complete as i32 {

@@ -64,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             Ok(())
         })?;
 
-    let result = vehicle_ui::run_http(server, observer, Arc::clone(&stopping));
+    let result = vehicle_ui::run_http(&server, &observer, &stopping);
     stopping.store(true, Ordering::Relaxed);
     let worker_result = worker
         .join()

@@ -12,7 +12,7 @@ use std::{
 
 use prost::Message;
 
-use super::storage::{digest_file, io_error, write_manifest};
+use super::storage::{digest_file, write_manifest};
 use super::{
     Completion, EnqueueResult, RunChunk, RunContext, RunError, RunManifest, RunRecord, wire,
 };
@@ -71,11 +71,11 @@ impl RunWriter {
         minimum_free_bytes: u64,
         context: RunContext,
     ) -> Result<Self, RunError> {
-        fs::create_dir_all(root).map_err(io_error)?;
+        fs::create_dir_all(root)?;
         let directory = root.join(run_id);
-        fs::create_dir_all(&directory).map_err(io_error)?;
+        fs::create_dir_all(&directory)?;
         let degraded_reason = Arc::new(AtomicU8::new(DEGRADE_NONE));
-        if fs4::available_space(root).map_err(io_error)? < minimum_free_bytes {
+        if fs4::available_space(root)? < minimum_free_bytes {
             degraded_reason.store(DEGRADE_MINIMUM_FREE_SPACE, Ordering::Release);
         }
 
@@ -88,15 +88,14 @@ impl RunWriter {
             .name("celerity-run-writer".to_owned())
             .spawn(move || {
                 write_run(
-                    directory,
+                    &directory,
                     owned_run_id,
                     context,
-                    receiver,
-                    worker_degraded,
-                    worker_dropped_record_count,
+                    &receiver,
+                    &worker_degraded,
+                    &worker_dropped_record_count,
                 )
-            })
-            .map_err(io_error)?;
+            })?;
         Ok(Self {
             sender: Some(sender),
             degraded_reason,
@@ -189,16 +188,16 @@ impl RunWriter {
 }
 
 fn write_run(
-    directory: PathBuf,
+    directory: &Path,
     run_id: String,
     mut context: RunContext,
-    receiver: mpsc::Receiver<WorkerMessage>,
-    degraded_reason: Arc<AtomicU8>,
-    dropped_record_count: Arc<AtomicU64>,
+    receiver: &mpsc::Receiver<WorkerMessage>,
+    degraded_reason: &Arc<AtomicU8>,
+    dropped_record_count: &Arc<AtomicU64>,
 ) -> Result<RunManifest, RunError> {
     let mut chunk_index = 0;
-    let mut partial_paths = vec![partial_chunk_path(&directory, chunk_index)];
-    let mut chunk = BufWriter::new(File::create(&partial_paths[0]).map_err(io_error)?);
+    let mut partial_paths = vec![partial_chunk_path(directory, chunk_index)];
+    let mut chunk = BufWriter::new(File::create(&partial_paths[0])?);
     let mut chunk_bytes = 0_usize;
     let mut first_sequence = None;
     let mut last_sequence = None;
@@ -233,12 +232,12 @@ fn write_run(
                 {
                     flush_chunk(&mut chunk)?;
                     chunk_index += 1;
-                    let path = partial_chunk_path(&directory, chunk_index);
+                    let path = partial_chunk_path(directory, chunk_index);
                     partial_paths.push(path.clone());
-                    chunk = BufWriter::new(File::create(path).map_err(io_error)?);
+                    chunk = BufWriter::new(File::create(path)?);
                     chunk_bytes = 0;
                 }
-                chunk.write_all(&encoded).map_err(io_error)?;
+                chunk.write_all(&encoded)?;
                 chunk_bytes = chunk_bytes.saturating_add(encoded.len());
             }
             WorkerMessage::FirmwareGeneration(generation) => {
@@ -267,8 +266,8 @@ fn write_run(
             .iter()
             .enumerate()
             .map(|(index, partial)| {
-                let final_path = final_chunk_path(&directory, index);
-                fs::rename(partial, &final_path).map_err(io_error)?;
+                let final_path = final_chunk_path(directory, index);
+                fs::rename(partial, &final_path)?;
                 Ok(final_path)
             })
             .collect::<Result<Vec<_>, RunError>>()?
@@ -315,7 +314,7 @@ fn write_run(
         command_lattice: context.command_lattice,
         maximum_calibration_error: context.maximum_calibration_error,
     };
-    write_manifest(&directory, &manifest)?;
+    write_manifest(directory, &manifest)?;
     Ok(manifest)
 }
 
@@ -336,8 +335,8 @@ fn final_chunk_path(directory: &Path, index: usize) -> PathBuf {
 }
 
 fn flush_chunk(chunk: &mut BufWriter<File>) -> Result<(), RunError> {
-    chunk.flush().map_err(io_error)?;
-    chunk.get_ref().sync_data().map_err(io_error)
+    chunk.flush()?;
+    chunk.get_ref().sync_data().map_err(RunError::from)
 }
 
 const fn degraded_reason_text(code: u8) -> Option<&'static str> {

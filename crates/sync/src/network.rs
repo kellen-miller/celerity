@@ -1,6 +1,6 @@
 use std::{fs, path::PathBuf};
 
-use super::{SyncError, sync_io};
+use super::SyncError;
 
 pub trait NetworkPresence {
     /// Reports whether the configured link is up with the configured default route.
@@ -38,12 +38,11 @@ impl LinuxNetworkPresence {
 
 impl NetworkPresence for LinuxNetworkPresence {
     fn is_home(&self, interface: &str, expected_gateway: &str) -> Result<bool, SyncError> {
-        let operstate = fs::read_to_string(self.sys_class_net.join(interface).join("operstate"))
-            .map_err(sync_io)?;
+        let operstate = fs::read_to_string(self.sys_class_net.join(interface).join("operstate"))?;
         if operstate.trim() != "up" {
             return Ok(false);
         }
-        let route = fs::read_to_string(&self.proc_net_route).map_err(sync_io)?;
+        let route = fs::read_to_string(&self.proc_net_route)?;
         for line in route.lines().skip(1) {
             let columns: Vec<_> = line.split_ascii_whitespace().collect();
             if columns.len() < 4 || columns[0] != interface || columns[1] != "00000000" {

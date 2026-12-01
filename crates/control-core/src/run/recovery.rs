@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::RuntimeEvent;
 
-use super::storage::{digest_file, hex_bytes, io_error, write_manifest};
+use super::storage::{digest_file, hex_bytes, write_manifest};
 use super::{Completion, RunChunk, RunError, RunManifest, wire};
 
 /// Recovers interrupted partial Runs by writing an explicit incomplete
@@ -22,8 +22,7 @@ pub fn recover_incomplete_runs(root: &Path) -> Result<Vec<PathBuf>, RunError> {
     if !root.exists() {
         return Ok(Vec::new());
     }
-    let mut directories = fs::read_dir(root)
-        .map_err(io_error)?
+    let mut directories = fs::read_dir(root)?
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| entry.path())
@@ -32,8 +31,7 @@ pub fn recover_incomplete_runs(root: &Path) -> Result<Vec<PathBuf>, RunError> {
     let mut recovered = Vec::new();
     for directory in directories {
         let manifest_path = directory.join("manifest.pb");
-        let mut partials = fs::read_dir(&directory)
-            .map_err(io_error)?
+        let mut partials = fs::read_dir(&directory)?
             .filter_map(Result::ok)
             .map(|entry| entry.path())
             .filter(|path| {
@@ -102,12 +100,9 @@ pub fn recover_incomplete_runs(root: &Path) -> Result<Vec<PathBuf>, RunError> {
 ///
 /// Returns an error for missing, malformed, nonmonotonic, or non-event data.
 pub fn replay_events(run_directory: &Path) -> Result<Vec<RuntimeEvent>, RunError> {
-    let manifest = wire::RunManifest::decode(
-        fs::read(run_directory.join("manifest.pb"))
-            .map_err(io_error)?
-            .as_slice(),
-    )
-    .map_err(|error| RunError(error.to_string()))?;
+    let manifest =
+        wire::RunManifest::decode(fs::read(run_directory.join("manifest.pb"))?.as_slice())
+            .map_err(|error| RunError(error.to_string()))?;
     if manifest.completion != wire::Completion::Complete as i32 {
         return Err(RunError("incomplete Run cannot be replayed".to_owned()));
     }
@@ -122,7 +117,7 @@ pub fn replay_events(run_directory: &Path) -> Result<Vec<RuntimeEvent>, RunError
         manifest.chunks
     };
     for chunk in chunks {
-        let bytes = fs::read(run_directory.join(&chunk.file)).map_err(io_error)?;
+        let bytes = fs::read(run_directory.join(&chunk.file))?;
         if hex_bytes(&Sha256::digest(&bytes)) != chunk.sha256 {
             return Err(RunError("chunk digest mismatch".to_owned()));
         }

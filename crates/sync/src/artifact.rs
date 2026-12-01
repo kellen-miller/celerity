@@ -6,14 +6,14 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
-use super::{SyncError, sync_io};
+use super::SyncError;
 
 pub(crate) fn digest_file(path: &Path) -> Result<String, SyncError> {
-    let mut file = File::open(path).map_err(sync_io)?;
+    let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0_u8; 64 * 1024].into_boxed_slice();
     loop {
-        let read = file.read(&mut buffer).map_err(sync_io)?;
+        let read = file.read(&mut buffer)?;
         if read == 0 {
             break;
         }
@@ -44,15 +44,15 @@ pub(crate) fn read_zip_entry(
         .by_name(name)
         .map_err(|error| SyncError(format!("model bundle is missing {name}: {error}")))?;
     let mut bytes = Vec::new();
-    entry.read_to_end(&mut bytes).map_err(sync_io)?;
+    entry.read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), SyncError> {
     let temporary = path.with_extension("staging");
-    let mut file = File::create(&temporary).map_err(sync_io)?;
-    file.write_all(bytes).map_err(sync_io)?;
-    file.sync_all().map_err(sync_io)?;
+    let mut file = File::create(&temporary)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
     drop(file);
-    fs::rename(temporary, path).map_err(sync_io)
+    fs::rename(temporary, path).map_err(SyncError::from)
 }

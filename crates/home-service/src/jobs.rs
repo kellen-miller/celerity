@@ -140,10 +140,10 @@ pub(crate) fn start_job(home: &HomeService, mut request: JobRequest) -> ApiResul
     })
 }
 
-pub(crate) fn get_job(home: &HomeService, job_id: String) -> ApiResult<JobStatus> {
+pub(crate) fn get_job(home: &HomeService, job_id: &str) -> ApiResult<JobStatus> {
     let connection = storage::connect(&home.database()).map_err(ApiError::internal)?;
     let row = sql::GetJob::builder()
-        .job_id(&job_id)
+        .job_id(job_id)
         .build()
         .query_opt(&connection)?
         .ok_or_else(|| ApiError::new(tonic::Code::NotFound, "job not found"))?;

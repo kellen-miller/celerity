@@ -91,7 +91,7 @@ pub(crate) fn inventory(root: &Path) -> Result<Vec<SpoolRun>, SyncError> {
         }
         runs.push(SpoolRun {
             digest: digest(&manifest),
-            directory: directory.clone(),
+            directory,
             manifest,
             chunks,
         });

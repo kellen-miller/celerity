@@ -4,12 +4,30 @@ mod nexus;
 use haltech::HaltechFrame;
 use nexus::NexusFrame;
 use num_enum::TryFromPrimitive;
-use serde::Deserialize;
+use serde::de::{Error as _, IgnoredAny};
+use serde::{Deserialize, Deserializer};
+use std::collections::BTreeMap;
+
+/// Variant payload that rejects any configuration key beyond the mode tag.
+///
+/// Serde's derive emits an empty enum for field-less structs, which trips
+/// `clippy::empty_enums`, so unknown keys are rejected by hand.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct NoFields;
+
+impl<'de> Deserialize<'de> for NoFields {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let fields = BTreeMap::<String, IgnoredAny>::deserialize(deserializer)?;
+        fields.keys().next().map_or(Ok(Self), |key| {
+            Err(D::Error::custom(format!("unknown field `{key}`")))
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(tag = "mode", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum HaltechReception {
-    BroadcastV2 {},
+    BroadcastV2(NoFields),
     NexusGcanV1 {
         base_id: u16,
         maximum_period_ms: u64,
@@ -19,7 +37,7 @@ pub(crate) enum HaltechReception {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(tag = "mode", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum CantcuReception {
-    Disabled {},
+    Disabled(NoFields),
     Default { base_id: u16 },
 }
 
@@ -84,7 +102,7 @@ pub struct PowertrainDecoder {
 impl PowertrainDecoder {
     pub(crate) const fn unconfigured() -> Self {
         Self {
-            haltech: HaltechReception::BroadcastV2 {},
+            haltech: HaltechReception::BroadcastV2(NoFields),
             cantcu: None,
         }
     }
@@ -94,7 +112,7 @@ impl PowertrainDecoder {
         reception: CantcuReception,
     ) -> Result<Self, PowertrainDecodeError> {
         let cantcu = match reception {
-            CantcuReception::Disabled {} => None,
+            CantcuReception::Disabled(_) => None,
             CantcuReception::Default { base_id } => Some(CantcuDefaultStream::new(base_id)?),
         };
 
@@ -125,7 +143,7 @@ impl PowertrainDecoder {
 
     pub(crate) const fn maximum_period_ms(&self) -> u64 {
         match self.haltech {
-            HaltechReception::BroadcastV2 {} => 200,
+            HaltechReception::BroadcastV2(_) => 200,
             HaltechReception::NexusGcanV1 {
                 maximum_period_ms, ..
             } => maximum_period_ms,
@@ -143,7 +161,7 @@ impl PowertrainDecoder {
         payload: &[u8],
     ) -> Result<DecodedPowertrainFrame, PowertrainDecodeError> {
         match self.haltech {
-            HaltechReception::BroadcastV2 {} => {
+            HaltechReception::BroadcastV2(_) => {
                 if let Some(frame) = HaltechFrame::from_id(can_id) {
                     return frame.decode(can_id, payload);
                 }

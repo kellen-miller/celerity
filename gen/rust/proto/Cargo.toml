@@ -12,3 +12,6 @@ generated = true
 prost = "0.14.4"
 tonic = "0.14.6"
 tonic-prost = "0.14.6"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1261,7 +1261,6 @@ dependencies = [
  "prost",
  "reqwest",
  "rusqlite",
- "serde",
  "serde_json",
  "sha2",
  "subtle",
@@ -3778,7 +3777,6 @@ dependencies = [
  "celerity-proto",
  "prost",
  "serde",
- "serde_json",
  "tempfile",
 ]
 

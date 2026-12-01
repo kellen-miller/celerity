@@ -33,7 +33,6 @@ fn production_dependency_closure_excludes_authority_can_run_and_onnx() {
             "celerity-proto",
             "prost",
             "serde",
-            "serde_json",
             "tiny_http",
             "vehicle-diagnostics",
         ])

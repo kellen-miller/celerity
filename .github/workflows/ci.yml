@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: paths
-        uses: kellen-miller/ci/.github/actions/changed-paths@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/changed-paths@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           filters: |
             {
@@ -215,7 +215,7 @@ jobs:
           cache-key: prerelease-protos
           rustflags: ""
       - name: Set up Node project
-        uses: kellen-miller/ci/.github/actions/setup-node@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/setup-node@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           node-version: '26'
           working-directory: crates/vehicle-ui/web
@@ -274,13 +274,13 @@ jobs:
           sudo ip link set up vcan-powertrain
           sudo ip link set up vcan-controller
       - name: Check Rust workspace
-        uses: kellen-miller/ci/.github/actions/rust-check@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/rust-check@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).rust) }}
         with:
           setup-toolchain: 'false'
           checks: fmt clippy
       - name: Test and build Rust workspace
-        uses: kellen-miller/ci/.github/actions/rust-check@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/rust-check@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).rust) }}
         with:
           setup-toolchain: 'false'
@@ -341,7 +341,7 @@ jobs:
           cache-key: ui-v1
           rustflags: ""
       - name: Set up Node project
-        uses: kellen-miller/ci/.github/actions/setup-node@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/setup-node@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           node-version: '26'
           working-directory: crates/vehicle-ui/web
@@ -350,7 +350,7 @@ jobs:
         run: |
           ./scripts/configure-ubuntu-ci
       - name: Set up Playwright
-        uses: kellen-miller/ci/.github/actions/playwright-setup@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+        uses: kellen-miller/ci/.github/actions/playwright-setup@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           working-directory: crates/vehicle-ui/web
           browsers: chromium

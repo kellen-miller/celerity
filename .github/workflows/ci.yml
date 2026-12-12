@@ -40,6 +40,8 @@ jobs:
                 "gen/**",
                 "tools/generate/**",
                 "crates/vehicle-ui/web/package*.json",
+                "mise.toml",
+                "crates/vehicle-ui/web/mise.toml",
                 "Cargo.toml",
                 "Cargo.lock",
                 ".cargo/**",
@@ -74,7 +76,7 @@ jobs:
                 "tools/generate/**",
                 "fixtures/**",
                 "testdata/**",
-                ".python-version",
+                "mise.toml",
                 "pyproject.toml",
                 "uv.lock"
               ],
@@ -96,7 +98,7 @@ jobs:
                 "fixtures/**",
                 "testdata/**",
                 "services/home/**",
-                ".python-version",
+                "mise.toml",
                 "pyproject.toml",
                 "uv.lock"
               ],
@@ -137,7 +139,7 @@ jobs:
                 "testdata/**",
                 "services/home/**",
                 "deploy/helm/**",
-                ".python-version",
+                "mise.toml",
                 "pyproject.toml",
                 "uv.lock"
               ],
@@ -220,9 +222,9 @@ jobs:
 
       - name: Check committed protobuf bindings
         run: ./scripts/check-protos
-      - uses: sqlc-dev/setup-sqlc@bac53b7fb28c039a6c7f5736fd1e89744021bdd6 # v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          sqlc-version: '1.31.1'
+          install_args: sqlc
       - name: Check committed SQL bindings
         run: ./scripts/check-sql
 
@@ -244,13 +246,19 @@ jobs:
           cache-on-failure: true
           cache-key: portable-rust-v2
           rustflags: ""
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).e2e) }}
         with:
-          python-version: '3.14'
-          enable-cache: true
-          cache-dependency-glob: services/home/uv.lock
-          cache-suffix: ${{ matrix.os }}
+          install_args: uv python
+      - name: Set uv cache directory
+        if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).e2e) }}
+        run: echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).e2e) }}
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: uv-${{ matrix.os }}-${{ hashFiles('services/home/uv.lock') }}
+          restore-keys: uv-${{ matrix.os }}-
       - name: Set up virtual CAN on Linux
         if: runner.os == 'Linux'
         run: |
@@ -293,22 +301,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          python-version: '3.14'
-          enable-cache: true
-          cache-dependency-glob: services/home/uv.lock
-          cache-suffix: ${{ matrix.os }}
+          install_args: uv python helm
+      - name: Set uv cache directory
+        run: echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: uv-${{ matrix.os }}-${{ hashFiles('services/home/uv.lock') }}
+          restore-keys: uv-${{ matrix.os }}-
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).artifacts) }}
         with:
           cache-on-failure: true
           cache-key: home-artifacts-v1
           rustflags: ""
-      - uses: Azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-        if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).artifacts) }}
-        with:
-          version: v4.2.3
       - run: ./scripts/check-python
         if: ${{ success() && (needs.detect-changes.result != 'success' || fromJSON(needs.detect-changes.outputs.changes).python) }}
       - run: ./scripts/check-artifacts

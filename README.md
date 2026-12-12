@@ -37,7 +37,8 @@ sensor mappings and timing. The powertrain connection remains receive-only.
 
 ## Development
 
-Install the checked-in Rust toolchain, `uv`, and Node/npm. Run `npm ci` in
+Install [mise](https://mise.jdx.dev) and run `mise install` (Node, Python, `uv`,
+sqlc, Helm). The Rust toolchain comes from `rust-toolchain.toml`. Run `npm ci` in
 `crates/vehicle-ui/web`, then:
 
 ```sh
@@ -59,8 +60,8 @@ Rust, Python, and TypeScript bindings with `./scripts/generate-protos`. CI runs
 the regeneration in a temporary tree and fails if any checked-in binding is
 missing or stale.
 
-After dependency updates, run `./scripts/sync-dependency-artifacts` with Node 26,
-`uv`, the checked-in Rust toolchain, and sqlc 1.31.1. It installs the committed
+After dependency updates, run `./scripts/sync-dependency-artifacts` after
+`mise install` (Node 26, `uv`, sqlc 1.31.1 and the checked-in Rust toolchain). It installs the committed
 npm graph, regenerates protobuf/SQL bindings and the bundled vehicle UI, and
 refreshes the Python lockfile. Commit resulting artifacts with the dependency
 change; rerunning the command should leave a clean tree.

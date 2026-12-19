@@ -2,8 +2,8 @@
 idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
-node = "26.15.0"
-python = "3.14.11"
-uv = "0.9.30"
+node = "26.15.1"
+python = "3.15.3"
+uv = "0.14.0"
 sqlc = "1.31.1"
-helm = "4.2.3"
+helm = "4.3.3"
